@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Health Tracker">
+<title>Health Tracker</title>
+<style>
+  :root {
+    --teal: #2563EB; --teal-light: #EFF6FF; --teal-dark: #1D4ED8; --teal-deep: #1E3A8A;
+    --amber: #EF9F27; --amber-light: #FAEEDA; --amber-dark: #633806;
+    --coral: #D85A30; --purple-light: #EEEDFE; --purple-dark: #3C3489;
+    --blue-light: #E6F1FB; --blue-dark: #0C447C;
+    --gray-bg: #F7F6F3; --gray-light: #EFEFEC; --gray-mid: #C8C7C0;
+    --text: #1A1A18; --text-secondary: #5F5E5A; --text-hint: #A8A79F;
+    --white: #FFFFFF; --border: rgba(0,0,0,0.1); --border-mid: rgba(0,0,0,0.15);
+    --radius: 12px; --radius-sm: 8px;
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--gray-bg); color: var(--text); min-height: 100dvh; overflow-x: hidden; }
+
+  .header { background: var(--white); border-bottom: 0.5px solid var(--border); padding: 16px 20px 12px; padding-top: calc(16px + env(safe-area-inset-top, 0px)); position: sticky; top: 0; z-index: 100; }
+  .header-row { display: flex; align-items: center; justify-content: space-between; }
+  .app-name { font-size: 17px; font-weight: 600; letter-spacing: -0.3px; }
+  .day-nav { display: flex; align-items: center; gap: 6px; }
+  .nav-btn { width: 30px; height: 30px; border-radius: 50%; border: 0.5px solid var(--border-mid); background: var(--gray-bg); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 16px; color: var(--text-secondary); }
+  .nav-btn:active { background: var(--gray-light); }
+  .day-chip { font-size: 13px; font-weight: 500; color: var(--text-secondary); background: var(--gray-bg); border-radius: 99px; padding: 4px 12px; border: 0.5px solid var(--border-mid); min-width: 110px; text-align: center; }
+  .day-num-row { margin-top: 6px; display: flex; align-items: center; gap: 8px; }
+  .day-badge { font-size: 12px; color: var(--teal-dark); background: var(--teal-light); border-radius: 99px; padding: 3px 10px; font-weight: 500; white-space: nowrap; }
+  .progress-mini { flex: 1; }
+  .prog-track { height: 4px; background: var(--gray-light); border-radius: 99px; overflow: hidden; }
+  .prog-fill { height: 4px; background: var(--teal); border-radius: 99px; transition: width 0.3s; }
+  .prog-pct { font-size: 11px; color: var(--text-hint); margin-top: 3px; }
+
+  .tab-bar { display: flex; background: var(--white); border-bottom: 0.5px solid var(--border); }
+  .tab { flex: 1; padding: 11px 8px; text-align: center; font-size: 13px; font-weight: 500; color: var(--text-hint); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap; transition: color 0.15s; }
+  .tab.active { color: var(--teal); border-bottom-color: var(--teal); }
+
+  .main { padding: 16px 16px calc(24px + var(--safe-bottom)); max-width: 480px; margin: 0 auto; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+  .stat-card { background: var(--white); border-radius: var(--radius); border: 0.5px solid var(--border); padding: 12px 14px; }
+  .stat-label { font-size: 11px; color: var(--text-hint); margin-bottom: 4px; font-weight: 500; letter-spacing: 0.03em; text-transform: uppercase; }
+  .stat-val { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; }
+  .stat-val.good { color: var(--teal); }
+  .stat-val.warn { color: var(--coral); }
+  .stat-sub { font-size: 11px; color: var(--text-hint); margin-top: 2px; }
+
+  .section { margin-bottom: 20px; }
+  .section-head { font-size: 11px; font-weight: 600; color: var(--text-hint); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 8px; padding: 0 2px; }
+  .card { background: var(--white); border-radius: var(--radius); border: 0.5px solid var(--border); overflow: hidden; }
+
+  .check-row { display: flex; align-items: flex-start; gap: 12px; padding: 13px 16px; cursor: pointer; border-bottom: 0.5px solid var(--border); transition: background 0.1s; user-select: none; }
+  .check-row:last-child { border-bottom: none; }
+  .check-row:active { background: var(--gray-bg); }
+  .check-row.done { opacity: 0.5; }
+  .checkbox { width: 22px; height: 22px; border-radius: 6px; flex-shrink: 0; border: 1.5px solid var(--gray-mid); display: flex; align-items: center; justify-content: center; margin-top: 1px; transition: all 0.15s; font-size: 13px; }
+  .check-row.done .checkbox { background: var(--teal); border-color: var(--teal); color: white; }
+  .check-main { font-size: 14px; line-height: 1.4; }
+  .check-row.done .check-main { text-decoration: line-through; color: var(--text-hint); }
+  .check-sub { font-size: 12px; color: var(--text-hint); margin-top: 2px; }
+
+  /* NUTRITION */
+  .nut-targets { background: var(--white); border-radius: var(--radius); border: 0.5px solid var(--border); padding: 14px 16px; margin-bottom: 12px; }
+  .nut-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+  .nut-row:not(:last-child) { border-bottom: 0.5px solid var(--border); }
+  .nut-label { font-size: 13px; color: var(--text-secondary); min-width: 70px; }
+  .nut-track { flex: 1; height: 5px; background: var(--gray-light); border-radius: 99px; overflow: hidden; }
+  .nut-fill { height: 5px; border-radius: 99px; transition: width 0.3s; }
+  .nut-val { font-size: 13px; font-weight: 600; min-width: 80px; text-align: right; }
+
+  /* WATER TRACKER */
+  .water-card { background: var(--white); border-radius: var(--radius); border: 0.5px solid var(--border); padding: 14px 16px; margin-bottom: 12px; }
+  .water-title { font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+  .water-glasses { display: flex; gap: 8px; flex-wrap: wrap; }
+  .water-glass { width: 36px; height: 36px; border-radius: 8px; border: 1.5px solid var(--border-mid); background: var(--gray-bg); display: flex; align-items: center; justify-content: center; font-size: 18px; cursor: pointer; transition: all 0.15s; }
+  .water-glass.filled { background: var(--teal-light); border-color: var(--teal); }
+  .water-glass:active { opacity: 0.7; }
+  .water-label { font-size: 12px; color: var(--text-hint); margin-top: 8px; }
+
+  /* SCHEDULE */
+  .schedule-card { background: var(--white); border-radius: var(--radius); border: 0.5px solid var(--border); overflow: hidden; }
+  .sched-row { display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-bottom: 0.5px solid var(--border); }
+  .sched-row:last-child { border-bottom: none; }
+  .sched-day { font-size: 13px; font-weight: 600; min-width: 34px; color: var(--text-secondary); }
+  .sched-badge { font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 99px; }
+
+  /* MONTH CALENDAR */
+  .month-nav-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .month-nav-btn { width: 34px; height: 34px; border-radius: 50%; border: 0.5px solid var(--border-mid); background: var(--white); font-size: 20px; color: var(--text-secondary); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .month-nav-btn:active { background: var(--gray-light); }
+  .month-title { font-size: 16px; font-weight: 600; }
+  .month-card { background: var(--white); border-radius: var(--radius); border: 0.5px solid var(--border); padding: 12px 12px 10px; margin-bottom: 12px; }
+  .month-dow-row { display: grid; grid-template-columns: repeat(7, 1fr); margin-bottom: 6px; }
+  .dow-label { text-align: center; font-size: 11px; font-weight: 600; color: var(--text-hint); padding: 2px 0; }
+  .month-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .mcell { aspect-ratio: 1; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 500; color: var(--text-hint); background: transparent; }
+  .mcell.has-data { color: var(--text); }
+  .mcell.strong { background: var(--teal-light); color: var(--teal-deep); }
+  .mcell.partial { background: var(--gray-light); color: var(--text-secondary); }
+  .mcell.is-today { outline: 2px solid var(--teal); outline-offset: -2px; border-radius: 6px; font-weight: 700; }
+  .mcell.future { color: var(--gray-mid); }
+  .month-legend { display: flex; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-hint); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 2px; }
+
+  .toast { position: fixed; bottom: calc(24px + var(--safe-bottom)); left: 50%; transform: translateX(-50%) translateY(80px); background: var(--text); color: white; padding: 10px 18px; border-radius: 99px; font-size: 13px; font-weight: 500; z-index: 999; transition: transform 0.3s; pointer-events: none; white-space: nowrap; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .mt8 { margin-top: 8px; }
+  .mt12 { margin-top: 12px; }
+  .hint { font-size: 12px; color: var(--text-hint); padding: 0 2px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-row">
+    <div class="app-name">Health Tracker</div>
+    <div class="day-nav">
+      <button class="nav-btn" onclick="changeDay(-1)">&#8249;</button>
+      <div class="day-chip" id="day-chip">Today</div>
+      <button class="nav-btn" onclick="changeDay(1)">&#8250;</button>
+    </div>
+  </div>
+  <div class="day-num-row">
+    <div class="day-badge" id="day-badge">Day 1</div>
+    <div class="progress-mini">
+      <div class="prog-track"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+      <div class="prog-pct" id="prog-pct">0 of 11 habits done</div>
+    </div>
+  </div>
+</div>
+
+<div class="tab-bar">
+  <div class="tab active" onclick="showPanel('today',this)">Today</div>
+  <div class="tab" onclick="showPanel('nutrition',this)">Nutrition</div>
+  <div class="tab" onclick="showPanel('progress',this)">Progress</div>
+  <div class="tab" onclick="showPanel('schedule',this)">Schedule</div>
+</div>
+
+<div class="main">
+
+  <!-- TODAY -->
+  <div id="panel-today" class="panel active">
+    <div class="stat-grid">
+      <div class="stat-card"><div class="stat-label">Habits done</div><div class="stat-val" id="stat-done">0</div><div class="stat-sub" id="stat-done-sub">of 11 today</div></div>
+      <div class="stat-card"><div class="stat-label">Water today</div><div class="stat-val" id="stat-water">0</div><div class="stat-sub">of 10 glasses (2.5L)</div></div>
+      <div class="stat-card"><div class="stat-label">Day</div><div class="stat-val good" id="stat-day">1</div><div class="stat-sub">since you started</div></div>
+      <div class="stat-card"><div class="stat-label">Streak</div><div class="stat-val good" id="stat-streak-today">0</div><div class="stat-sub">days in a row</div></div>
+    </div>
+    <div id="checklist-body"></div>
+  </div>
+
+  <!-- NUTRITION -->
+  <div id="panel-nutrition" class="panel">
+    <div class="nut-targets">
+      <div class="nut-row">
+        <span class="nut-label">Water</span>
+        <div class="nut-track"><div class="nut-fill" id="water-fill" style="width:0%;background:#378ADD"></div></div>
+        <span class="nut-val" id="water-val">0 / 2.5L</span>
+      </div>
+    </div>
+
+    <div class="water-card">
+      <div class="water-title">💧 Water intake</div>
+      <div class="water-glasses" id="water-glasses"></div>
+      <div class="water-label" id="water-label">Tap a glass to log it</div>
+    </div>
+
+    <div class="card" style="padding:14px 16px;margin-bottom:12px;">
+      <div style="font-size:13px;font-weight:600;margin-bottom:6px;">No late-night snacking</div>
+      <div style="font-size:12px;color:var(--text-hint);margin-bottom:10px;">After 8pm — log it honestly here</div>
+      <div style="display:flex;gap:8px;">
+        <div id="snack-clean" onclick="logSnack(false)" style="flex:1;padding:10px;text-align:center;border-radius:var(--radius-sm);background:var(--teal-light);color:var(--teal-deep);font-size:13px;font-weight:600;cursor:pointer;">✓ Clean tonight</div>
+        <div id="snack-slip" onclick="logSnack(true)" style="flex:1;padding:10px;text-align:center;border-radius:var(--radius-sm);background:var(--gray-light);color:var(--text-secondary);font-size:13px;font-weight:600;cursor:pointer;">Had a snack</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROGRESS -->
+  <div id="panel-progress" class="panel">
+    <div class="month-nav-row">
+      <button class="month-nav-btn" onclick="changeMonth(-1)">&#8249;</button>
+      <div class="month-title" id="month-title">July 2026</div>
+      <button class="month-nav-btn" onclick="changeMonth(1)">&#8250;</button>
+    </div>
+    <div class="month-card">
+      <div class="month-dow-row">
+        <div class="dow-label">Sun</div><div class="dow-label">Mon</div><div class="dow-label">Tue</div>
+        <div class="dow-label">Wed</div><div class="dow-label">Thu</div><div class="dow-label">Fri</div><div class="dow-label">Sat</div>
+      </div>
+      <div class="month-grid" id="month-grid"></div>
+      <div class="month-legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#2563EB;opacity:0.25"></div>Strong (&ge;75%)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#EFEFEC"></div>Partial</div>
+      </div>
+    </div>
+    <div class="section-head mt12">Stats</div>
+    <div class="stat-grid">
+      <div class="stat-card"><div class="stat-label">Current streak</div><div class="stat-val good" id="stat-streak">0</div><div class="stat-sub">days in a row</div></div>
+      <div class="stat-card"><div class="stat-label">This month</div><div class="stat-val" id="stat-avg">0%</div><div class="stat-sub">avg completion</div></div>
+      <div class="stat-card"><div class="stat-label">Total days</div><div class="stat-val" id="stat-total-days">1</div><div class="stat-sub">since you started</div></div>
+      <div class="stat-card"><div class="stat-label">Strong days</div><div class="stat-val good" id="stat-strong">0</div><div class="stat-sub">75%+ habits done</div></div>
+    </div>
+  </div>
+
+  <!-- SCHEDULE -->
+  <div id="panel-schedule" class="panel">
+    <div class="section-head">Weekly training plan</div>
+    <div class="schedule-card" id="schedule-card"></div>
+    <div class="hint mt8">* Run can be any day that suits — swap with rest day as needed</div>
+
+    <div class="section-head mt12">Goals</div>
+    <div class="card">
+      <div class="check-row" style="cursor:default"><div><div class="check-main">Water</div><div class="check-sub">2.5L per day — more on training days</div></div></div>
+      <div class="check-row" style="cursor:default"><div><div class="check-main">No late-night snacking</div><div class="check-sub">Stop eating after 8pm</div></div></div>
+      <div class="check-row" style="cursor:default;border-bottom:none"><div><div class="check-main">Sleep</div><div class="check-sub">7–9 hours — recovery is where gains happen</div></div></div>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const START_DATE = new Date(2026, 6, 5); // Today — update as needed
+const WATER_TARGET = 10;
+
+const HABITS = [
+  { cat: 'Training', items: [
+    { text: 'Complete scheduled session', sub: 'PT, gym, or run — whatever is on today' },
+    { text: 'Hit 8,000+ steps', sub: 'Active movement outside of training counts' },
+  ]},
+  { cat: 'Nutrition', items: [
+    { text: 'Drink 2.5L of water', sub: 'More on training days' },
+    { text: 'No late-night snacking after 8pm', sub: 'Big one for body composition' },
+  ]},
+  { cat: 'Recovery', items: [
+    { text: '7–9 hours of sleep', sub: 'Where the gains actually happen' },
+    { text: '5 mins stretching after training', sub: 'Reduces soreness, improves mobility' },
+    { text: 'Screen-free 15 mins before sleep', sub: 'Supports melatonin production' },
+    { text: 'Read for at least 15 mins', sub: 'Wind down the mind before sleep' },
+  ]},
+  { cat: 'Mind', items: [
+    { text: 'One thing just for enjoyment', sub: 'Not productive — just enjoyable' },
+    { text: 'Gratitude or journalling', sub: 'Even 2–3 sentences counts' },
+    { text: 'Connect with someone you care about', sub: 'Text, call, catch up — it counts' },
+  ]},
+];
+
+const SCHEDULE = [
+  { day: 'Mon', label: 'PT session', bg: '#EEEDFE', color: '#3C3489' },
+  { day: 'Tue', label: 'Rest / Active', bg: '#F1EFE8', color: '#444441' },
+  { day: 'Wed', label: 'Gym', bg: '#E1F5EE', color: '#085041' },
+  { day: 'Thu', label: 'Rest / Active', bg: '#F1EFE8', color: '#444441' },
+  { day: 'Fri', label: 'Run *', bg: '#E6F1FB', color: '#0C447C' },
+  { day: 'Sat', label: 'Active rest', bg: '#F1EFE8', color: '#444441' },
+  { day: 'Sun', label: 'Rest', bg: '#F1EFE8', color: '#444441' },
+];
+
+let state = { offset: 0, days: {} };
+let viewMonth = { year: new Date().getFullYear(), month: new Date().getMonth() };
+
+function getTodayOffset() {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const start = new Date(START_DATE.getFullYear(), START_DATE.getMonth(), START_DATE.getDate());
+  return Math.max(0, Math.floor((today - start) / (1000 * 60 * 60 * 24)));
+}
+
+function save() { try { localStorage.setItem('bf_tracker_v1', JSON.stringify(state)); } catch(e) {} }
+function load() {
+  try {
+    const s = localStorage.getItem('bf_tracker_v1');
+    if (s) state = JSON.parse(s);
+  } catch(e) {}
+  state.offset = getTodayOffset();
+}
+
+function getKey(offset) {
+  const d = new Date(START_DATE);
+  d.setDate(d.getDate() + offset);
+  return d.toISOString().slice(0, 10);
+}
+function currentKey() { return getKey(state.offset); }
+function getDay(key) {
+  if (!state.days[key]) state.days[key] = { checked: {}, water: 0, snacked: null };
+  return state.days[key];
+}
+function today() { return getDay(currentKey()); }
+function totalHabits() { return HABITS.reduce((a, s) => a + s.items.length, 0); }
+function doneCount() { return Object.values(today().checked).filter(Boolean).length; }
+
+function changeDay(dir) {
+  const next = state.offset + dir;
+  if (next < 0 || next > getTodayOffset()) return;
+  state.offset = next;
+  save();
+  render();
+}
+
+function toggleCheck(cat, idx) {
+  const d = today();
+  const k = cat + idx;
+  d.checked[k] = !d.checked[k];
+  save();
+  updateHeader();
+  renderChecklist();
+  updateStats();
+}
+
+function logWater(glass) {
+  const d = today();
+  d.water = glass + 1 === d.water ? glass : glass + 1; // toggle
+  save();
+  renderWater();
+  updateStats();
+  updateNutritionPanel();
+}
+
+function logSnack(didSnack) {
+  const d = today();
+  d.snacked = didSnack;
+  save();
+  renderSnackStatus();
+  showToast(didSnack ? 'Logged — shake it off tomorrow 💪' : 'Clean night — great work!');
+}
+
+function renderWater() {
+  const d = today();
+  const glasses = d.water || 0;
+  let html = '';
+  for (let i = 0; i < WATER_TARGET; i++) {
+    html += '<div class="water-glass' + (i < glasses ? ' filled' : '') + '" onclick="logWater(' + i + ')">💧</div>';
+  }
+  document.getElementById('water-glasses').innerHTML = html;
+  document.getElementById('water-label').textContent = glasses + ' of ' + WATER_TARGET + ' glasses';
+  document.getElementById('stat-water').textContent = glasses;
+  document.getElementById('stat-water').className = 'stat-val' + (glasses >= WATER_TARGET ? ' good' : '');
+}
+
+function renderSnackStatus() {
+  const d = today();
+  const clean = document.getElementById('snack-clean');
+  const slip = document.getElementById('snack-slip');
+  if (!clean || !slip) return;
+  if (d.snacked === false) {
+    clean.style.background = 'var(--teal)';
+    clean.style.color = 'white';
+    slip.style.background = 'var(--gray-light)';
+    slip.style.color = 'var(--text-hint)';
+  } else if (d.snacked === true) {
+    slip.style.background = 'var(--amber-light)';
+    slip.style.color = 'var(--amber-dark)';
+    clean.style.background = 'var(--gray-light)';
+    clean.style.color = 'var(--text-hint)';
+  } else {
+    clean.style.background = 'var(--teal-light)';
+    clean.style.color = 'var(--teal-deep)';
+    slip.style.background = 'var(--gray-light)';
+    slip.style.color = 'var(--text-secondary)';
+  }
+}
+
+function updateStats() {
+  const done = doneCount();
+  const n = totalHabits();
+  const d = today();
+  document.getElementById('stat-done').textContent = done;
+  document.getElementById('stat-done').className = 'stat-val' + (done >= n ? ' good' : '');
+  document.getElementById('stat-day').textContent = state.offset + 1;
+
+  // Streak
+  let streak = 0;
+  const todayOff = getTodayOffset();
+  for (let i = todayOff; i >= 0; i--) {
+    const k = getKey(i);
+    const dd = state.days[k];
+    const ddone = dd ? Object.values(dd.checked).filter(Boolean).length : 0;
+    if (ddone > 0) streak++;
+    else break;
+  }
+  document.getElementById('stat-streak-today').textContent = streak;
+}
+
+function updateHeader() {
+  const done = doneCount();
+  const n = totalHabits();
+  const pct = n > 0 ? Math.round(done / n * 100) : 0;
+  document.getElementById('prog-fill').style.width = pct + '%';
+  document.getElementById('prog-pct').textContent = done + ' of ' + n + ' habits done';
+}
+
+function renderDayLabel() {
+  const d = new Date(START_DATE);
+  d.setDate(d.getDate() + state.offset);
+  const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const isToday = state.offset === getTodayOffset();
+  const chip = isToday ? 'Today · ' + DAYS[d.getDay()] : DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
+  document.getElementById('day-chip').textContent = chip;
+  document.getElementById('day-badge').textContent = 'Day ' + (state.offset + 1);
+}
+
+function renderChecklist() {
+  const d = today();
+  let html = '';
+  HABITS.forEach(s => {
+    html += '<div class="section"><div class="section-head">' + s.cat + '</div><div class="card">';
+    s.items.forEach((item, idx) => {
+      const k = s.cat + idx;
+      const done = d.checked[k];
+      html += '<div class="check-row' + (done ? ' done' : '') + '" onclick="toggleCheck(\'' + s.cat + '\',' + idx + ')">'
+        + '<div class="checkbox">' + (done ? '&#10003;' : '') + '</div>'
+        + '<div><div class="check-main">' + item.text + '</div><div class="check-sub">' + item.sub + '</div></div>'
+        + '</div>';
+    });
+    html += '</div></div>';
+  });
+  document.getElementById('checklist-body').innerHTML = html;
+}
+
+function updateNutritionPanel() {
+  const d = today();
+  const glasses = d.water || 0;
+  document.getElementById('water-fill').style.width = Math.min(100, Math.round(glasses / WATER_TARGET * 100)) + '%';
+  document.getElementById('water-val').textContent = glasses + ' / 2.5L (' + glasses + ' glasses)';
+}
+
+function changeMonth(dir) {
+  viewMonth.month += dir;
+  if (viewMonth.month > 11) { viewMonth.month = 0; viewMonth.year++; }
+  if (viewMonth.month < 0) { viewMonth.month = 11; viewMonth.year--; }
+  renderProgress();
+}
+
+function renderProgress() {
+  const MONTHS_LONG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  document.getElementById('month-title').textContent = MONTHS_LONG[viewMonth.month] + ' ' + viewMonth.year;
+  const now = new Date();
+  const firstDay = new Date(viewMonth.year, viewMonth.month, 1);
+  const lastDay = new Date(viewMonth.year, viewMonth.month + 1, 0);
+  const startDow = firstDay.getDay();
+  const daysInMonth = lastDay.getDate();
+  const n = totalHabits();
+  let grid = '';
+  for (let i = 0; i < startDow; i++) grid += '<div class="mcell"></div>';
+  for (let day = 1; day <= daysInMonth; day++) {
+    const cellDate = new Date(viewMonth.year, viewMonth.month, day);
+    const cellKey = cellDate.toISOString().slice(0, 10);
+    const isRealToday = cellDate.toDateString() === now.toDateString();
+    const isFuture = cellDate > now;
+    const beforeStart = cellDate < new Date(START_DATE.getFullYear(), START_DATE.getMonth(), START_DATE.getDate());
+    const dd = state.days[cellKey];
+    const done = dd ? Object.values(dd.checked).filter(Boolean).length : 0;
+    const pct = n > 0 ? done / n : 0;
+    let cls = 'mcell';
+    if (isFuture || beforeStart) cls += ' future';
+    else if (done > 0) { cls += ' has-data'; cls += pct >= 0.75 ? ' strong' : ' partial'; }
+    if (isRealToday) cls += ' is-today';
+    grid += '<div class="' + cls + '">' + day + '</div>';
+  }
+  document.getElementById('month-grid').innerHTML = grid;
+
+  const todayOff = getTodayOffset();
+  let streak = 0;
+  for (let i = todayOff; i >= 0; i--) {
+    const k = getKey(i);
+    const dd = state.days[k];
+    const done = dd ? Object.values(dd.checked).filter(Boolean).length : 0;
+    if (done > 0) streak++; else break;
+  }
+  document.getElementById('stat-streak').textContent = streak;
+
+  let mTotal = 0, mDone = 0;
+  for (let day = 1; day <= daysInMonth; day++) {
+    const cellDate = new Date(viewMonth.year, viewMonth.month, day);
+    if (cellDate > now) break;
+    if (cellDate < new Date(START_DATE.getFullYear(), START_DATE.getMonth(), START_DATE.getDate())) continue;
+    const k = cellDate.toISOString().slice(0, 10);
+    const dd = state.days[k];
+    mTotal += n;
+    mDone += dd ? Object.values(dd.checked).filter(Boolean).length : 0;
+  }
+  const avgPct = mTotal > 0 ? Math.round(mDone / mTotal * 100) : 0;
+  document.getElementById('stat-avg').textContent = avgPct + '%';
+  document.getElementById('stat-avg').className = 'stat-val' + (avgPct >= 75 ? ' good' : (avgPct < 50 ? ' warn' : ''));
+  document.getElementById('stat-total-days').textContent = todayOff + 1;
+
+  let strongDays = 0;
+  Object.values(state.days).forEach(dd => {
+    const done = dd ? Object.values(dd.checked).filter(Boolean).length : 0;
+    if (done / n >= 0.75) strongDays++;
+  });
+  document.getElementById('stat-strong').textContent = strongDays;
+}
+
+function renderSchedule() {
+  document.getElementById('schedule-card').innerHTML = SCHEDULE.map(s =>
+    '<div class="sched-row"><div class="sched-day">' + s.day + '</div>'
+    + '<div class="sched-badge" style="background:' + s.bg + ';color:' + s.color + '">' + s.label + '</div></div>'
+  ).join('');
+}
+
+function showPanel(id, el) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('panel-' + id).classList.add('active');
+  el.classList.add('active');
+  if (id === 'progress') renderProgress();
+  if (id === 'nutrition') { renderWater(); renderSnackStatus(); updateNutritionPanel(); }
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+function render() {
+  renderDayLabel();
+  updateHeader();
+  renderChecklist();
+  updateStats();
+  renderWater();
+  renderSnackStatus();
+  renderSchedule();
+}
+
+load();
+render();
+</script>
+</body>
+</html>
